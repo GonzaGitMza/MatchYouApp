@@ -1,0 +1,5 @@
+services:
+  matchyourcam:
+    build: .
+    ports:
+      - "8081:80"

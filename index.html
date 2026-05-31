@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MatchYourCam — Encontrá tu cámara perfecta</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --black: #0a0a0a; --black-2: #111111; --black-3: #1a1a1a; --black-4: #222222;
+    --white: #f5f0eb; --white-2: #e8e0d5;
+    --red: #c0392b; --red-2: #e74c3c; --red-dark: #7b2218;
+    --gold: #c9a84c; --gold-2: #e8c97a; --gold-dark: #8a6e2f;
+    --gray: #3a3a3a; --gray-2: #666;
+  }
+  html, body { background: var(--black); color: var(--white); font-family: 'DM Mono', monospace; min-height: 100vh; overflow-x: hidden; cursor: none; }
+
+  .cursor { position: fixed; width: 8px; height: 8px; background: var(--gold); border-radius: 50%; pointer-events: none; z-index: 9999; transform: translate(-50%,-50%); transition: width 0.2s, height 0.2s, background 0.2s; }
+  .cursor-ring { position: fixed; width: 32px; height: 32px; border: 1px solid rgba(201,168,76,0.5); border-radius: 50%; pointer-events: none; z-index: 9998; transform: translate(-50%,-50%); transition: width 0.2s, height 0.2s; }
+
+  body::before { content: ''; position: fixed; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"); pointer-events: none; z-index: 9000; }
+
+  .scan-line { position: fixed; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(to right, transparent, var(--red), transparent); pointer-events: none; z-index: 8999; animation: scanDown 8s ease-in-out infinite 2s; opacity: 0; }
+  @keyframes scanDown { 0%{top:0;opacity:0} 5%{opacity:0.25} 95%{opacity:0.08} 100%{top:100vh;opacity:0} }
+
+  .screen { min-height: 100vh; display: none; opacity: 0; transform: translateY(16px); transition: opacity 0.45s ease, transform 0.45s ease; flex-direction: column; }
+  .screen.active { display: flex; }
+  .screen.visible { opacity: 1; transform: translateY(0); }
+  .screen.exiting { opacity: 0; transform: translateY(-16px); pointer-events: none; }
+
+  /* HERO */
+  #screen-hero { align-items: center; justify-content: center; position: relative; overflow: hidden; }
+  .hero-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 60%, rgba(192,57,43,0.07) 0%, transparent 65%); }
+  .hero-line-v { position: absolute; top: 0; left: 50%; width: 1px; height: 100%; background: linear-gradient(to bottom, transparent, rgba(201,168,76,0.2) 30%, rgba(201,168,76,0.2) 70%, transparent); }
+
+  .corner { position: absolute; width: 48px; height: 48px; }
+  .corner::before, .corner::after { content: ''; position: absolute; background: var(--gold); opacity: 0.35; }
+  .corner::before { width: 100%; height: 1px; top: 0; left: 0; }
+  .corner::after { width: 1px; height: 100%; top: 0; left: 0; }
+  .corner.tl { top: 36px; left: 36px; }
+  .corner.tr { top: 36px; right: 36px; transform: scaleX(-1); }
+  .corner.bl { bottom: 36px; left: 36px; transform: scaleY(-1); }
+  .corner.br { bottom: 36px; right: 36px; transform: scale(-1); }
+
+  .hero-content { text-align: center; z-index: 1; padding: 2rem; }
+  .hero-eyebrow { font-size: 10px; letter-spacing: 0.45em; color: var(--gold); text-transform: uppercase; margin-bottom: 2.5rem; opacity: 0; animation: fadeUp 0.7s ease 0.3s forwards; }
+  .hero-title { font-family: 'Bebas Neue', sans-serif; font-size: clamp(80px, 14vw, 160px); line-height: 0.85; color: var(--white); letter-spacing: 0.02em; margin-bottom: 0.3rem; opacity: 0; animation: fadeUp 0.7s ease 0.5s forwards; }
+  .hero-title .red { color: var(--red); display: block; }
+  .hero-subtitle { font-family: 'Cormorant Garamond', serif; font-size: clamp(16px, 2.5vw, 22px); font-style: italic; font-weight: 300; color: var(--white-2); letter-spacing: 0.04em; opacity: 0; animation: fadeUp 0.7s ease 0.7s forwards; margin-bottom: 3rem; }
+  .hero-divider { width: 60px; height: 1px; background: linear-gradient(to right, transparent, var(--gold), transparent); margin: 0 auto 2.5rem; opacity: 0; animation: fadeIn 1s ease 0.9s forwards; }
+
+  .btn-hero { display: inline-flex; align-items: center; gap: 12px; padding: 16px 40px; background: transparent; border: 1px solid var(--gold); color: var(--gold); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; cursor: none; position: relative; overflow: hidden; transition: color 0.35s; opacity: 0; animation: fadeUp 0.7s ease 1.1s forwards; }
+  .btn-hero::before { content: ''; position: absolute; inset: 0; background: var(--gold); transform: translateX(-101%); transition: transform 0.35s cubic-bezier(0.4,0,0.2,1); }
+  .btn-hero:hover { color: var(--black); }
+  .btn-hero:hover::before { transform: translateX(0); }
+  .btn-hero span, .btn-hero svg { position: relative; z-index: 1; }
+  .btn-hero svg { transition: transform 0.3s; }
+  .btn-hero:hover svg { transform: translateX(4px); }
+
+  .hero-stats { position: absolute; bottom: 44px; left: 0; right: 0; display: flex; justify-content: center; gap: 64px; opacity: 0; animation: fadeUp 0.7s ease 1.3s forwards; }
+  .stat-num { font-family: 'Bebas Neue', sans-serif; font-size: 32px; color: var(--red); display: block; line-height: 1; }
+  .stat-label { font-size: 9px; letter-spacing: 0.35em; color: var(--gray-2); text-transform: uppercase; margin-top: 4px; display: block; }
+
+  /* QUIZ */
+  .quiz-header { padding: 28px 48px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(201,168,76,0.12); }
+  .quiz-logo { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 0.08em; color: var(--white); }
+  .quiz-logo .r { color: var(--red); }
+  .progress-wrap { flex: 1; max-width: 280px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .progress-track { flex: 1; height: 1px; background: var(--gray); position: relative; }
+  .progress-fill { position: absolute; top: 0; left: 0; height: 100%; background: linear-gradient(to right, var(--red), var(--gold)); transition: width 0.6s cubic-bezier(0.4,0,0.2,1); }
+  .progress-label { font-size: 10px; letter-spacing: 0.25em; color: var(--gold); white-space: nowrap; }
+
+  .lang-wrap { display: flex; gap: 2px; }
+  .lang-btn { background: none; border: 1px solid var(--gray); color: var(--gray-2); font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.15em; padding: 4px 8px; cursor: none; transition: all 0.2s; text-transform: uppercase; }
+  .lang-btn.active { border-color: var(--gold); color: var(--gold); }
+  .lang-btn:hover:not(.active) { border-color: var(--white-2); color: var(--white-2); }
+
+  .quiz-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 48px; }
+  .quiz-inner { width: 100%; max-width: 620px; }
+
+  .q-step { font-size: 10px; letter-spacing: 0.4em; color: var(--red); text-transform: uppercase; margin-bottom: 14px; display: flex; align-items: center; gap: 12px; }
+  .q-step::after { content: ''; flex: 1; height: 1px; background: rgba(192,57,43,0.25); }
+  .q-text { font-family: 'Cormorant Garamond', serif; font-size: clamp(26px, 4vw, 40px); font-weight: 300; color: var(--white); line-height: 1.2; margin-bottom: 8px; }
+  .q-sub { font-size: 11px; color: var(--gray-2); letter-spacing: 0.06em; margin-bottom: 36px; }
+
+  .opts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 36px; }
+  .opt { padding: 18px 20px; border: 1px solid var(--gray); background: var(--black-2); cursor: none; position: relative; overflow: hidden; transition: border-color 0.2s, background 0.2s; display: flex; align-items: flex-start; gap: 14px; }
+  .opt::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(192,57,43,0.07), transparent 60%); opacity: 0; transition: opacity 0.25s; }
+  .opt:hover { border-color: var(--red-dark); }
+  .opt:hover::before { opacity: 1; }
+  .opt.selected { border-color: var(--gold); background: rgba(201,168,76,0.05); }
+  .opt.selected::after { content: ''; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 18px 18px 0; border-color: transparent var(--gold) transparent transparent; }
+
+  .opt-icon { width: 34px; height: 34px; border: 1px solid var(--gray); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: border-color 0.2s; }
+  .opt-icon svg { width: 16px; height: 16px; stroke: var(--gray-2); transition: stroke 0.2s; }
+  .opt:hover .opt-icon { border-color: var(--red-dark); }
+  .opt:hover .opt-icon svg { stroke: var(--red); }
+  .opt.selected .opt-icon { border-color: var(--gold); }
+  .opt.selected .opt-icon svg { stroke: var(--gold); }
+
+  .opt-label { font-size: 12px; color: var(--white); letter-spacing: 0.03em; margin-bottom: 3px; transition: color 0.2s; }
+  .opt.selected .opt-label { color: var(--gold); }
+  .opt-sub-label { font-size: 10px; color: var(--gray-2); letter-spacing: 0.04em; }
+
+  .quiz-nav { display: flex; align-items: center; justify-content: space-between; }
+  .btn-back { background: none; border: none; color: var(--gray-2); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; cursor: none; text-transform: uppercase; display: flex; align-items: center; gap: 8px; padding: 8px 0; transition: color 0.2s; }
+  .btn-back:hover { color: var(--white); }
+  .btn-back:disabled { opacity: 0.2; pointer-events: none; }
+  .btn-next { display: inline-flex; align-items: center; gap: 10px; padding: 13px 30px; background: var(--red); border: none; color: var(--white); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase; cursor: none; position: relative; overflow: hidden; transition: opacity 0.3s; }
+  .btn-next::before { content: ''; position: absolute; inset: 0; background: var(--red-2); transform: translateX(-101%); transition: transform 0.3s ease; }
+  .btn-next:hover::before { transform: translateX(0); }
+  .btn-next span, .btn-next svg { position: relative; z-index: 1; }
+  .btn-next svg { transition: transform 0.3s; }
+  .btn-next:hover svg { transform: translateX(4px); }
+  .btn-next:disabled { opacity: 0.2; pointer-events: none; }
+
+  /* RESULTS */
+  .results-header { padding: 40px 48px 32px; border-bottom: 1px solid rgba(201,168,76,0.12); }
+  .results-eyebrow { font-size: 10px; letter-spacing: 0.4em; color: var(--gold); text-transform: uppercase; margin-bottom: 10px; }
+  .results-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(32px, 5vw, 56px); font-weight: 300; color: var(--white); line-height: 1.05; }
+  .results-title em { color: var(--red); font-style: italic; }
+
+  .results-grid { padding: 32px 48px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; flex: 1; }
+
+  .result-card { border: 1px solid var(--gray); background: var(--black-2); padding: 26px 22px; position: relative; overflow: hidden; cursor: none; display: flex; flex-direction: column; opacity: 0; transform: translateY(24px); transition: opacity 0.5s ease, transform 0.5s ease, border-color 0.25s; }
+  .result-card:hover { border-color: var(--red-dark); transform: translateY(-3px) !important; }
+  .result-card.top { border-color: var(--gold); }
+  .result-card.top:hover { border-color: var(--gold-2); }
+  .result-card.show { opacity: 1; transform: translateY(0); }
+
+  .card-num { font-family: 'Bebas Neue', sans-serif; font-size: 90px; line-height: 0.8; position: absolute; top: 12px; right: 16px; opacity: 0.05; color: var(--white); pointer-events: none; }
+  .top .card-num { color: var(--gold); opacity: 0.1; }
+
+  .card-best { display: inline-block; font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase; padding: 3px 10px; border: 1px solid var(--gold); color: var(--gold); margin-bottom: 18px; width: fit-content; }
+  .card-spacer { height: 28px; margin-bottom: 18px; }
+
+  .card-name { font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 400; color: var(--white); margin-bottom: 8px; line-height: 1.1; }
+  .card-desc { font-size: 11px; color: var(--gray-2); line-height: 1.75; letter-spacing: 0.03em; margin-bottom: 18px; flex: 1; }
+  .card-price { font-family: 'Bebas Neue', sans-serif; font-size: 26px; color: var(--red); letter-spacing: 0.05em; margin-bottom: 14px; }
+  .card-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 20px; }
+  .tag { font-size: 9px; letter-spacing: 0.18em; color: var(--gray-2); border: 1px solid var(--gray); padding: 3px 7px; text-transform: uppercase; }
+  .top .tag { border-color: rgba(201,168,76,0.25); color: var(--gold-dark); }
+
+  .card-sep { height: 1px; background: linear-gradient(to right, rgba(201,168,76,0.3), transparent); margin-bottom: 16px; }
+
+  .btn-aff { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border: 1px solid var(--gray); background: none; color: var(--gray-2); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; cursor: none; margin-bottom: 7px; transition: border-color 0.2s, color 0.2s, background 0.2s; width: 100%; text-align: left; }
+  .btn-aff:hover { border-color: var(--white-2); color: var(--white); background: rgba(245,240,235,0.03); }
+  .btn-aff svg { width: 11px; height: 11px; flex-shrink: 0; }
+
+  .results-footer { padding: 28px 48px; border-top: 1px solid rgba(201,168,76,0.12); display: flex; align-items: center; justify-content: space-between; }
+  .btn-restart { background: none; border: 1px solid var(--gray); color: var(--gray-2); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; cursor: none; padding: 11px 22px; transition: border-color 0.2s, color 0.2s; display: flex; align-items: center; gap: 8px; }
+  .btn-restart:hover { border-color: var(--white-2); color: var(--white); }
+  .footer-note { font-size: 9px; color: var(--gray-2); letter-spacing: 0.15em; }
+
+  .score-bar { width: 100%; height: 2px; background: var(--gray); margin-bottom: 14px; position: relative; overflow: hidden; }
+  .score-fill { height: 100%; background: linear-gradient(to right, var(--red), var(--gold)); transition: width 1s cubic-bezier(0.4,0,0.2,1) 0.6s; width: 0%; }
+  .score-label { font-size: 9px; letter-spacing: 0.2em; color: var(--gray-2); margin-bottom: 6px; display: flex; justify-content: space-between; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+  @media(max-width:768px) {
+    .opts-grid { grid-template-columns: 1fr; }
+    .results-grid { grid-template-columns: 1fr; padding: 24px; }
+    .quiz-header, .quiz-body, .results-header, .results-footer { padding: 20px 24px; }
+    .hero-stats { gap: 32px; }
+    .progress-wrap { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cring"></div>
+<div class="scan-line"></div>
+
+<!-- HERO -->
+<section class="screen active" id="screen-hero">
+  <div class="hero-bg"></div>
+  <div class="hero-line-v"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+  <div class="hero-content">
+    <p class="hero-eyebrow" id="hero-eyebrow">Sistema de recomendación de equipos</p>
+    <h1 class="hero-title">Match<span class="red">Your</span>Cam</h1>
+    <p class="hero-subtitle" id="hero-subtitle">Encontrá la cámara que fue hecha para vos</p>
+    <div class="hero-divider"></div>
+    <button class="btn-hero" onclick="startQuiz()">
+      <span id="hero-cta">Iniciar diagnóstico</span>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </button>
+  </div>
+  <div class="hero-stats">
+    <div><span class="stat-num">4</span><span class="stat-label" id="stat-questions">Preguntas</span></div>
+    <div><span class="stat-num">30+</span><span class="stat-label" id="stat-models">Modelos</span></div>
+    <div><span class="stat-num">4</span><span class="stat-label" id="stat-langs">Idiomas</span></div>
+  </div>
+</section>
+
+<!-- QUIZ -->
+<section class="screen" id="screen-quiz">
+  <div class="quiz-header">
+    <div class="quiz-logo">Match<span class="r">Your</span>Cam</div>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="pfill" style="width:0%"></div></div>
+      <span class="progress-label" id="plabel">1 / 4</span>
+    </div>
+    <div class="lang-wrap" id="lang-wrap"></div>
+  </div>
+  <div class="quiz-body">
+    <div class="quiz-inner" id="qinner"></div>
+  </div>
+</section>
+
+<!-- RESULTS -->
+<section class="screen" id="screen-results">
+  <div class="results-header">
+    <p class="results-eyebrow" id="res-eyebrow">Diagnóstico completado</p>
+    <h2 class="results-title" id="res-title">Tu <em>match</em> perfecto</h2>
+  </div>
+  <div class="results-grid" id="rgrid"></div>
+  <div class="results-footer">
+    <button class="btn-restart" onclick="restart()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+      <span id="restart-btn">Nuevo diagnóstico</span>
+    </button>
+    <p class="footer-note" id="footer-note">Links con comisión de afiliado &nbsp;·&nbsp; Precios en USD</p>
+  </div>
+</section>
+
+<script>
+// ── CURSOR ──────────────────────────────────────────────────────────────
+const cur = document.getElementById('cursor'), ring = document.getElementById('cring');
+let mx=0, my=0, rx=0, ry=0;
+document.addEventListener('mousemove', e => { mx=e.clientX; my=e.clientY; });
+(function tick(){ rx+=(mx-rx)*0.14; ry+=(my-ry)*0.14; cur.style.cssText+=`left:${mx}px;top:${my}px`; ring.style.cssText+=`left:${rx}px;top:${ry}px`; requestAnimationFrame(tick); })();
+
+// ── ICONS ────────────────────────────────────────────────────────────────
+const icon = {
+  cam:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="20" height="14" rx="2"/><circle cx="12" cy="13" r="3"/><path d="M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2"/></svg>`,
+  vid:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="15" height="12" rx="2"/><path d="M17 9l5-3v12l-5-3V9z"/></svg>`,
+  dro:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>`,
+  act:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>`,
+  coin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>`,
+  usd:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>`,
+  star: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+  seed: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22V12M12 12C12 7 7 3 2 3c0 5 4 9 10 9zM12 12c0-5 5-9 10-9-1 5-5 9-10 9"/></svg>`,
+  bag:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 20V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/><rect x="2" y="20" width="20" height="2" rx="1"/><path d="M4 11h16"/></svg>`,
+  scl:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v18M3 7h18M3 12h18M3 17h18"/></svg>`,
+  mon:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>`,
+  inf:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+  ext:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`,
+  arr:  `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>`,
+  back: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>`,
+};
+
+// ── TRANSLATIONS ─────────────────────────────────────────────────────────
+const T = {
+  es: {
+    eyebrow: "Sistema de recomendación de equipos",
+    subtitle: "Encontrá la cámara que fue hecha para vos",
+    cta: "Iniciar diagnóstico",
+    statQ: "Preguntas", statM: "Modelos", statL: "Idiomas",
+    resEyebrow: "Diagnóstico completado",
+    resTitle: `Tu <em>match</em> perfecto`,
+    restartBtn: "Nuevo diagnóstico",
+    footerNote: "Links con comisión de afiliado · Precios en USD",
+    bestMatch: "Mejor match",
+    amazon: "Amazon",
+    ml: "Mercado Libre",
+    bhphoto: "B&H Photo",
+    questions: [
+      { q: "¿Qué tipo de equipo buscás?", sub: "Tu uso principal define todo el resto.",
+        opts: [
+          {ic:icon.cam, l:"Fotografía",       s:"Retratos, paisajes, eventos"},
+          {ic:icon.vid, l:"Video / contenido", s:"YouTube, redes, vlogs"},
+          {ic:icon.dro, l:"Drone / aéreo",    s:"Tomas desde el aire"},
+          {ic:icon.act, l:"Acción / deporte", s:"Movimiento, velocidad, outdoor"},
+        ]},
+      { q: "¿Cuál es tu presupuesto?", sub: "El rango en dólares que tenés disponible.",
+        opts: [
+          {ic:icon.coin, l:"Menos de $300",  s:"Entrada al mundo foto/video"},
+          {ic:icon.usd,  l:"$300 – $800",    s:"Buena relación precio-calidad"},
+          {ic:icon.usd,  l:"$800 – $2000",   s:"Equipo semiprofesional"},
+          {ic:icon.star, l:"Más de $2000",   s:"Sin límite, quiero lo mejor"},
+        ]},
+      { q: "¿Cuánta experiencia tenés?", sub: "La recomendación se ajusta a tu nivel.",
+        opts: [
+          {ic:icon.seed, l:"Ninguna",    s:"Es mi primera cámara"},
+          {ic:icon.seed, l:"Básica",     s:"Usé cámaras simples antes"},
+          {ic:icon.star, l:"Intermedia", s:"Entiendo ISO, apertura, obturador"},
+          {ic:icon.star, l:"Avanzada",   s:"Trabajo o estudio foto/video"},
+        ]},
+      { q: "¿Qué tan importante es la portabilidad?", sub: "¿La llevás siempre o trabajás desde un lugar fijo?",
+        opts: [
+          {ic:icon.bag, l:"Muy importante", s:"Compacta y liviana"},
+          {ic:icon.scl, l:"Importante",     s:"Que no sea un peso muerto"},
+          {ic:icon.mon, l:"Poco importante",s:"La uso en estudio o casa"},
+          {ic:icon.inf, l:"No importa",     s:"Solo quiero la mejor calidad"},
+        ]},
+    ],
+    stepLabel: (n,t) => `Pregunta ${n} de ${t}`,
+    prevBtn: "Anterior",
+    nextBtn: "Siguiente",
+    seeResults: "Ver resultados",
+  },
+  en: {
+    eyebrow: "Camera recommendation system",
+    subtitle: "Find the camera that was made for you",
+    cta: "Start diagnosis",
+    statQ: "Questions", statM: "Models", statL: "Languages",
+    resEyebrow: "Diagnosis complete",
+    resTitle: `Your perfect <em>match</em>`,
+    restartBtn: "New diagnosis",
+    footerNote: "Affiliate commission links · Prices in USD",
+    bestMatch: "Best match",
+    amazon: "Amazon",
+    ml: "Mercado Libre",
+    bhphoto: "B&H Photo",
+    questions: [
+      { q: "What type of gear are you looking for?", sub: "Your main use defines everything else.",
+        opts: [
+          {ic:icon.cam, l:"Photography",   s:"Portraits, landscapes, events"},
+          {ic:icon.vid, l:"Video / content",s:"YouTube, social media, vlogs"},
+          {ic:icon.dro, l:"Drone / aerial",s:"Shots from the air"},
+          {ic:icon.act, l:"Action / sport", s:"Motion, speed, outdoor"},
+        ]},
+      { q: "What is your budget?", sub: "The dollar range you have available.",
+        opts: [
+          {ic:icon.coin, l:"Under $300",   s:"Entry into the photo/video world"},
+          {ic:icon.usd,  l:"$300 – $800",  s:"Good price-to-quality ratio"},
+          {ic:icon.usd,  l:"$800 – $2000", s:"Semi-professional gear"},
+          {ic:icon.star, l:"Over $2000",   s:"No limits, I want the best"},
+        ]},
+      { q: "How much experience do you have?", sub: "The recommendation adapts to your level.",
+        opts: [
+          {ic:icon.seed, l:"None",         s:"This is my first camera"},
+          {ic:icon.seed, l:"Basic",        s:"I've used simple cameras before"},
+          {ic:icon.star, l:"Intermediate", s:"I understand ISO, aperture, shutter"},
+          {ic:icon.star, l:"Advanced",     s:"I work or study photo/video"},
+        ]},
+      { q: "How important is portability?", sub: "Do you carry it everywhere or work from a fixed place?",
+        opts: [
+          {ic:icon.bag, l:"Very important",    s:"Compact and lightweight"},
+          {ic:icon.scl, l:"Important",         s:"Not too heavy"},
+          {ic:icon.mon, l:"Not very important",s:"I use it in studio or at home"},
+          {ic:icon.inf, l:"Doesn't matter",    s:"I just want the best quality"},
+        ]},
+    ],
+    stepLabel: (n,t) => `Question ${n} of ${t}`,
+    prevBtn: "Previous",
+    nextBtn: "Next",
+    seeResults: "See results",
+  },
+  jp: {
+    eyebrow: "カメラ推薦システム",
+    subtitle: "あなたにぴったりのカメラを見つけよう",
+    cta: "診断を開始",
+    statQ: "質問", statM: "モデル", statL: "言語",
+    resEyebrow: "診断完了",
+    resTitle: `あなたの完璧な <em>マッチ</em>`,
+    restartBtn: "新しい診断",
+    footerNote: "アフィリエイトリンク · 価格はUSD",
+    bestMatch: "ベストマッチ",
+    amazon: "Amazon",
+    ml: "Mercado Libre",
+    bhphoto: "B&H Photo",
+    questions: [
+      { q: "どのタイプの機器をお探しですか？", sub: "主な用途がすべてを決定します。",
+        opts: [
+          {ic:icon.cam, l:"写真撮影",          s:"ポートレート、風景、イベント"},
+          {ic:icon.vid, l:"動画 / コンテンツ", s:"YouTube、SNS、Vlog"},
+          {ic:icon.dro, l:"ドローン / 空撮",   s:"空からの撮影"},
+          {ic:icon.act, l:"アクション / スポーツ",s:"動き、スピード、アウトドア"},
+        ]},
+      { q: "予算はどのくらいですか？", sub: "ご利用可能なドルの範囲。",
+        opts: [
+          {ic:icon.coin, l:"$300未満",    s:"写真・動画の入門"},
+          {ic:icon.usd,  l:"$300〜$800",  s:"コストパフォーマンス重視"},
+          {ic:icon.usd,  l:"$800〜$2000", s:"セミプロ機材"},
+          {ic:icon.star, l:"$2000以上",   s:"制限なし、最高のものを"},
+        ]},
+      { q: "どのくらいの経験がありますか？", sub: "あなたのレベルに合わせた推薦をします。",
+        opts: [
+          {ic:icon.seed, l:"なし",       s:"初めてのカメラです"},
+          {ic:icon.seed, l:"基本",       s:"シンプルなカメラを使ったことがある"},
+          {ic:icon.star, l:"中級",       s:"ISO、絞り、シャッターを理解している"},
+          {ic:icon.star, l:"上級",       s:"写真・映像の仕事や学習をしている"},
+        ]},
+      { q: "携帯性はどのくらい重要ですか？", sub: "常に持ち歩くか、固定場所で使用しますか？",
+        opts: [
+          {ic:icon.bag, l:"とても重要",   s:"コンパクトで軽量"},
+          {ic:icon.scl, l:"重要",        s:"重くなりすぎない"},
+          {ic:icon.mon, l:"あまり重要でない",s:"スタジオや自宅で使用する"},
+          {ic:icon.inf, l:"関係ない",     s:"最高の品質だけを求める"},
+        ]},
+    ],
+    stepLabel: (n,t) => `質問 ${n} / ${t}`,
+    prevBtn: "前へ",
+    nextBtn: "次へ",
+    seeResults: "結果を見る",
+  },
+  de: {
+    eyebrow: "Kamera-Empfehlungssystem",
+    subtitle: "Finde die Kamera, die für dich gemacht wurde",
+    cta: "Diagnose starten",
+    statQ: "Fragen", statM: "Modelle", statL: "Sprachen",
+    resEyebrow: "Diagnose abgeschlossen",
+    resTitle: `Dein perfektes <em>Match</em>`,
+    restartBtn: "Neue Diagnose",
+    footerNote: "Affiliate-Links · Preise in USD",
+    bestMatch: "Bestes Match",
+    amazon: "Amazon",
+    ml: "Mercado Libre",
+    bhphoto: "B&H Photo",
+    questions: [
+      { q: "Welche Art von Ausrüstung suchst du?", sub: "Deine Hauptnutzung bestimmt alles andere.",
+        opts: [
+          {ic:icon.cam, l:"Fotografie",        s:"Porträts, Landschaften, Events"},
+          {ic:icon.vid, l:"Video / Content",   s:"YouTube, Social Media, Vlogs"},
+          {ic:icon.dro, l:"Drohne / Luftbild", s:"Aufnahmen aus der Luft"},
+          {ic:icon.act, l:"Action / Sport",    s:"Bewegung, Geschwindigkeit, Outdoor"},
+        ]},
+      { q: "Was ist dein Budget?", sub: "Der Dollarrahmen, der dir zur Verfügung steht.",
+        opts: [
+          {ic:icon.coin, l:"Unter $300",    s:"Einstieg in die Foto-/Videowelt"},
+          {ic:icon.usd,  l:"$300 – $800",   s:"Gutes Preis-Leistungs-Verhältnis"},
+          {ic:icon.usd,  l:"$800 – $2000",  s:"Semiprofessionelle Ausrüstung"},
+          {ic:icon.star, l:"Über $2000",    s:"Kein Limit, ich will das Beste"},
+        ]},
+      { q: "Wie viel Erfahrung hast du?", sub: "Die Empfehlung passt sich deinem Niveau an.",
+        opts: [
+          {ic:icon.seed, l:"Keine",         s:"Das ist meine erste Kamera"},
+          {ic:icon.seed, l:"Grundlegend",   s:"Ich habe einfache Kameras benutzt"},
+          {ic:icon.star, l:"Mittelstufe",   s:"Ich verstehe ISO, Blende, Verschluss"},
+          {ic:icon.star, l:"Fortgeschritten",s:"Ich arbeite oder studiere Foto/Video"},
+        ]},
+      { q: "Wie wichtig ist die Portabilität?", sub: "Trägst du sie immer mit dir oder arbeitest du von einem festen Ort?",
+        opts: [
+          {ic:icon.bag, l:"Sehr wichtig",    s:"Kompakt und leicht"},
+          {ic:icon.scl, l:"Wichtig",         s:"Nicht zu schwer"},
+          {ic:icon.mon, l:"Weniger wichtig", s:"Ich nutze sie im Studio oder zuhause"},
+          {ic:icon.inf, l:"Egal",            s:"Ich will nur die beste Qualität"},
+        ]},
+    ],
+    stepLabel: (n,t) => `Frage ${n} von ${t}`,
+    prevBtn: "Zurück",
+    nextBtn: "Weiter",
+    seeResults: "Ergebnisse sehen",
+  },
+};
+
+// ── CAMERA CATALOG (30+ modelos) ─────────────────────────────────────────
+// tipo: 0=foto, 1=video, 2=drone, 3=acción
+// pr:   0=<$300, 1=$300-$800, 2=$800-$2000, 3=$2000+
+// exp:  0=ninguna, 1=básica, 2=intermedia, 3=avanzada
+// port: 0=muy importante, 1=importante, 2=poco, 3=no importa
+const cams = [
+  // ── FOTOGRAFÍA ──
+  {n:"Canon EOS R50",        p:"$600–$750",   t:["mirrorless","fotos","principiante"], d:"La entrada perfecta al mundo mirrorless. Menús intuitivos, IA para enfoque y calidad que sorprende.", tipo:0, pr:[1],    exp:[0,1],   port:[0,1]},
+  {n:"Fujifilm X-S20",       p:"$750–$900",   t:["mirrorless","fotos","vlog"],         d:"Mirrorless con simulaciones de film icónicas. Graba 6K y tiene pantalla articulada para contenido.", tipo:0, pr:[1,2],  exp:[1,2],   port:[0,1]},
+  {n:"Fujifilm X-T30 II",    p:"$750–$900",   t:["mirrorless","retro","fotos"],        d:"Estética retro con tecnología de punta. Simulaciones de film legendarias, ideal para callejera.", tipo:0, pr:[1,2],  exp:[1,2],   port:[0,1]},
+  {n:"Nikon Z fc",           p:"$700–$850",   t:["mirrorless","retro","fotos"],        d:"Diseño retro inspirado en la FM2, sensor APS-C moderno. Una de las mirrorless más lindas del mercado.", tipo:0, pr:[1,2],  exp:[1,2],   port:[0,1]},
+  {n:"Sony A6700",           p:"$1300–$1500", t:["mirrorless","APS-C","pro"],          d:"El mejor APS-C de Sony. Autofoco con IA, 4K 120fps y construcción semiprofesional.", tipo:0, pr:[2],    exp:[2,3],   port:[0,1]},
+  {n:"Fujifilm X-T5",        p:"$1700–$1900", t:["mirrorless","40MP","fotos"],         d:"40 megapíxeles en cuerpo compacto. El sueño de los fotógrafos de viaje que no quieren renunciar a nada.", tipo:0, pr:[2],    exp:[2,3],   port:[0,1]},
+  {n:"Nikon Z6 III",         p:"$2500–$2800", t:["full frame","pro","foto+video"],     d:"Full frame parcialmente apilado. Respuesta en tiempo real y 6K ProRes para exigencia máxima.", tipo:0, pr:[3],    exp:[2,3],   port:[1,2]},
+  {n:"Sony A7 IV",           p:"$2500–$2800", t:["full frame","pro","foto+video"],     d:"Full frame de última generación. Imagen excepcional en cualquier condición de luz.", tipo:0, pr:[3],    exp:[2,3],   port:[1,2]},
+  {n:"Canon EOS R6 Mark II", p:"$2400–$2700", t:["full frame","pro","deportes"],       d:"40fps en ráfaga, el mejor autofoco de Canon y video 6K. Para no perderse ningún momento.", tipo:0, pr:[3],    exp:[2,3],   port:[1,2]},
+  {n:"Leica Q3",             p:"$6200+",      t:["full frame","compacta","premium"],   d:"La compacta más deseada del mundo. Lente fijo Summilux 28mm f/1.7 y sensor de 60MP.", tipo:0, pr:[3],    exp:[2,3],   port:[0,1]},
+
+  // ── VIDEO / CONTENIDO ──
+  {n:"Sony ZV-E10",          p:"$550–$700",   t:["mirrorless","video","compacta"],     d:"Ideal para vlogs. 4K, micrófono direccional integrado y muy fácil de usar.", tipo:1, pr:[1],    exp:[0,1],   port:[0,1]},
+  {n:"Canon EOS M50 Mark II",p:"$500–$650",   t:["mirrorless","video","streaming"],    d:"Compacta con Eye-AF para streaming y vlogs. Conectividad WiFi y pantalla táctil abatible.", tipo:1, pr:[1],    exp:[0,1],   port:[0,1]},
+  {n:"Nikon Z30",            p:"$600–$700",   t:["mirrorless","video","streaming"],    d:"Diseñada para streamers. Sin visor, ultraliviana, calidad de imagen superior.", tipo:1, pr:[1,2],  exp:[0,1],   port:[0,1]},
+  {n:"Sony ZV-E1",           p:"$2000–$2200", t:["full frame","video","compacta"],     d:"Full frame en cuerpo de vlog. El bokeh cinematográfico al alcance de creadores.", tipo:1, pr:[2,3],  exp:[1,2],   port:[0,1]},
+  {n:"Sony FX30",            p:"$1700–$1900", t:["cine","4K","APS-C"],                d:"Cámara de cine compacta. El salto al video cinematográfico sin el precio full frame.", tipo:1, pr:[2,3],  exp:[2,3],   port:[1,2]},
+  {n:"Blackmagic Pocket 6K G2",p:"$1500–$1800",t:["cine","RAW","6K"],                d:"La favorita de los cineastas independientes. BRAW en 6K y pantalla táctil en cuerpo compacto.", tipo:1, pr:[2],    exp:[2,3],   port:[1,2]},
+  {n:"Sony FX3",             p:"$3500+",      t:["full frame","cine","pro"],           d:"Full frame de cinema compacto. El estándar para producciones exigentes en cuerpo pequeño.", tipo:1, pr:[3],    exp:[3],     port:[1,2]},
+  {n:"Canon EOS C70",        p:"$4000+",      t:["cine","4K","DGO"],                  d:"Cinema EOS con sensor Super 35 y Dual Gain Output. Rango dinámico extraordinario.", tipo:1, pr:[3],    exp:[3],     port:[2,3]},
+
+  // ── DRONE / AÉREO ──
+  {n:"DJI Mini 2 SE",        p:"$250–$300",   t:["drone","4K","básico"],              d:"El drone más accesible de DJI. Menos de 249g, sin licencia requerida en muchos países.", tipo:2, pr:[0,1],  exp:[0,1],   port:[0]},
+  {n:"DJI Mini 4 Pro",       p:"$760–$960",   t:["drone","4K","portable"],            d:"El drone más popular para creadores. Imagen 4K HDR, liviano y estabilización de 3 ejes.", tipo:2, pr:[1,2],  exp:[0,1,2], port:[0]},
+  {n:"DJI Air 3",            p:"$1100–$1300", t:["drone","4K","dual cam"],            d:"Dual cámara con teleobjetivo integrado. Más alcance y calidad superior en cada toma.", tipo:2, pr:[2],    exp:[1,2,3], port:[0,1]},
+  {n:"DJI Air 3S",           p:"$1300–$1500", t:["drone","4K","1 pulgada"],           d:"Sensor de 1 pulgada en cuerpo drone compacto. La evolución directa del Air 3.", tipo:2, pr:[2],    exp:[1,2,3], port:[0,1]},
+  {n:"DJI Mavic 3 Classic",  p:"$1600–$1800", t:["drone","pro","Hasselblad"],         d:"Sensor Hasselblad 4/3 en formato accesible. Para el fotógrafo que quiere calidad profesional en el aire.", tipo:2, pr:[2,3],  exp:[2,3],   port:[0,1]},
+  {n:"DJI Mavic 3 Pro",      p:"$2200+",      t:["drone","pro","triple cam"],         d:"El drone profesional por excelencia. Triple cámara Hasselblad para resultados cinematográficos.", tipo:2, pr:[3],    exp:[2,3],   port:[0,1]},
+  {n:"Autel EVO Nano+",      p:"$350–$450",   t:["drone","4K","alternativa"],         d:"Alternativa sólida a DJI. Sensor RYYB para mejor rendimiento en poca luz.", tipo:2, pr:[1],    exp:[0,1],   port:[0]},
+
+  // ── ACCIÓN / DEPORTE ──
+  {n:"DJI Osmo Action 4",    p:"$250–$320",   t:["acción","4K","estabilización"],     d:"Rival de GoPro con mejor estabilización y pantalla frontal para monitoreo en acción.", tipo:3, pr:[0,1],  exp:[0,1],   port:[0]},
+  {n:"GoPro Hero 12",        p:"$300–$400",   t:["acción","waterproof","compacta"],   d:"La reina de la acción. Pequeña, resistente y perfecta para deportes extremos.", tipo:3, pr:[0,1],  exp:[0,1],   port:[0]},
+  {n:"GoPro Hero 13 Black",  p:"$400–$500",   t:["acción","HB","modular"],            d:"La GoPro definitiva. Lentes intercambiables con el sistema HB Mount y autonomía mejorada.", tipo:3, pr:[1],    exp:[0,1,2], port:[0]},
+  {n:"Insta360 X4",          p:"$500–$600",   t:["acción","360°","reframe"],          d:"Cámara 360 grados. Grabá todo y decidí el encuadre después en la app. Ideal para deportes extremos.", tipo:3, pr:[1],    exp:[1,2],   port:[0]},
+  {n:"Sony RX0 II",          p:"$650–$750",   t:["acción","compacta","4K"],           d:"La cámara de acción más pequeña con sensor 1 pulgada. Construcción antisalpicaduras y calidad Sony.", tipo:3, pr:[1,2],  exp:[1,2,3], port:[0]},
+  {n:"DJI Osmo Action 5 Pro",p:"$350–$430",   t:["acción","4K","Pro"],                d:"La evolución del Action 4. Mejor batería, pantalla mejorada y grabación 4K 120fps.", tipo:3, pr:[1],    exp:[0,1,2], port:[0]},
+];
+
+// ── SCORING ENGINE ───────────────────────────────────────────────────────
+// ans[0]=tipo, ans[1]=presupuesto, ans[2]=experiencia, ans[3]=portabilidad
+function scoreCam(c, ans) {
+  let score = 0;
+  // tipo: obligatorio (filtro duro)
+  if (c.tipo !== ans[0]) return -1;
+  // presupuesto (peso 40)
+  if (c.pr.includes(ans[1]))  score += 40;
+  else if (c.pr.includes(ans[1]-1) || c.pr.includes(ans[1]+1)) score += 15;
+  // experiencia (peso 30)
+  if (c.exp.includes(ans[2]))  score += 30;
+  else if (c.exp.includes(ans[2]-1)) score += 10;
+  // portabilidad (peso 30)
+  if (c.port.includes(ans[3]))  score += 30;
+  else if (c.port.includes(ans[3]+1)) score += 10;
+  return score;
+}
+
+function getMatches(ans) {
+  const scored = cams
+    .map(c => ({ c, s: scoreCam(c, ans) }))
+    .filter(x => x.s >= 0)
+    .sort((a,b) => b.s - a.s);
+  return scored.slice(0, 3).map(x => ({ ...x.c, score: x.s }));
+}
+
+// ── LANG STATE ───────────────────────────────────────────────────────────
+let lang = 'es';
+const LANGS = ['es','en','jp','de'];
+
+function setLang(l) {
+  lang = l;
+  const t = T[l];
+  document.documentElement.lang = l;
+
+  // Hero
+  document.getElementById('hero-eyebrow').textContent = t.eyebrow;
+  document.getElementById('hero-subtitle').textContent = t.subtitle;
+  document.getElementById('hero-cta').textContent = t.cta;
+  document.getElementById('stat-questions').textContent = t.statQ;
+  document.getElementById('stat-models').textContent = t.statM;
+  document.getElementById('stat-langs').textContent = t.statL;
+
+  // Results header (solo si está activo)
+  const re = document.getElementById('res-eyebrow');
+  const rt = document.getElementById('res-title');
+  if(re) re.textContent = t.resEyebrow;
+  if(rt) rt.innerHTML = t.resTitle;
+
+  // Footer
+  const fn = document.getElementById('footer-note');
+  const rb = document.getElementById('restart-btn');
+  if(fn) fn.textContent = t.footerNote;
+  if(rb) rb.textContent = t.restartBtn;
+
+  // Lang buttons
+  renderLangBtns();
+
+  // Re-render quiz if active
+  if (document.getElementById('screen-quiz').classList.contains('active')) {
+    renderQ();
+  }
+}
+
+function renderLangBtns() {
+  document.getElementById('lang-wrap').innerHTML = LANGS.map(l =>
+    `<button class="lang-btn${l===lang?' active':''}" onclick="setLang('${l}')">${l.toUpperCase()}</button>`
+  ).join('');
+}
+
+// ── QUIZ STATE ───────────────────────────────────────────────────────────
+let ans=[], cur2=0;
+
+function renderQ() {
+  const t = T[lang];
+  const q = t.questions[cur2];
+  const pct = Math.round(cur2/t.questions.length*100);
+  document.getElementById('pfill').style.width = pct+'%';
+  document.getElementById('plabel').textContent = `${cur2+1} / ${t.questions.length}`;
+
+  const inner = document.getElementById('qinner');
+  inner.style.cssText = 'opacity:0;transform:translateX(24px);transition:none';
+
+  setTimeout(()=>{
+    inner.innerHTML = `
+      <div class="q-step">${t.stepLabel(cur2+1, t.questions.length)}</div>
+      <h2 class="q-text">${q.q}</h2>
+      <p class="q-sub">${q.sub}</p>
+      <div class="opts-grid">${q.opts.map((o,i)=>`
+        <div class="opt${ans[cur2]===i?' selected':''}" onclick="pick(${i})">
+          <div class="opt-icon">${o.ic}</div>
+          <div>
+            <div class="opt-label">${o.l}</div>
+            <div class="opt-sub-label">${o.s}</div>
+          </div>
+        </div>`).join('')}
+      </div>
+      <div class="quiz-nav">
+        <button class="btn-back" onclick="goBack()" ${cur2===0?'disabled':''}>${icon.back} ${t.prevBtn}</button>
+        <button class="btn-next" onclick="goNext()" ${ans[cur2]===undefined?'disabled':''}>
+          <span>${cur2===t.questions.length-1 ? t.seeResults : t.nextBtn}</span>${icon.arr}
+        </button>
+      </div>`;
+    requestAnimationFrame(()=>{
+      inner.style.cssText='opacity:0;transform:translateX(24px);transition:opacity 0.32s ease,transform 0.32s ease';
+      requestAnimationFrame(()=>{ inner.style.opacity='1'; inner.style.transform='translateX(0)'; });
+    });
+  }, 120);
+}
+
+function pick(i){ ans[cur2]=i; renderQ(); }
+function goNext(){
+  if(ans[cur2]===undefined) return;
+  const total = T[lang].questions.length;
+  cur2 === total-1 ? showResults() : (cur2++, renderQ());
+}
+function goBack(){ if(cur2>0){ cur2--; renderQ(); } }
+
+// ── TRANSITIONS ──────────────────────────────────────────────────────────
+function transition(from, toId, cb){
+  from.classList.add('exiting');
+  setTimeout(()=>{
+    from.classList.remove('active','visible','exiting');
+    from.style.display='none';
+    const to = document.getElementById(toId);
+    to.style.display='flex';
+    to.classList.add('active');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ to.classList.add('visible'); if(cb)cb(); }));
+  }, 420);
+}
+
+function startQuiz(){
+  renderLangBtns();
+  transition(document.getElementById('screen-hero'), 'screen-quiz', ()=>{ setTimeout(renderQ,100); });
+}
+
+function showResults(){
+  const t = T[lang];
+  document.getElementById('res-eyebrow').textContent = t.resEyebrow;
+  document.getElementById('res-title').innerHTML = t.resTitle;
+  document.getElementById('footer-note').textContent = t.footerNote;
+  document.getElementById('restart-btn').textContent = t.restartBtn;
+
+  transition(document.getElementById('screen-quiz'), 'screen-results', ()=>{
+    const matches = getMatches(ans);
+    const maxScore = 100;
+
+    document.getElementById('rgrid').innerHTML = matches.map((c,i)=>`
+      <div class="result-card${i===0?' top':''}" style="transition-delay:${i*0.13}s">
+        <div class="card-num">${i+1}</div>
+        ${i===0?`<div class="card-best">${t.bestMatch}</div>`:'<div class="card-spacer"></div>'}
+        <div class="card-name">${c.n}</div>
+        <p class="card-desc">${c.d}</p>
+        <div class="card-price">${c.p}</div>
+        <div class="card-tags">${c.t.map(tag=>`<span class="tag">${tag}</span>`).join('')}</div>
+        <div class="score-label"><span>match score</span><span>${Math.min(100,Math.round(c.score))}%</span></div>
+        <div class="score-bar"><div class="score-fill" data-pct="${Math.min(100,Math.round(c.score))}"></div></div>
+        <div class="card-sep"></div>
+        <button class="btn-aff">${t.amazon} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+        <button class="btn-aff">${t.ml} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+        <button class="btn-aff">${t.bhphoto} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+      </div>`).join('');
+
+    setTimeout(()=>{
+      document.querySelectorAll('.result-card').forEach(c=>c.classList.add('show'));
+      // Animar barras de score
+      setTimeout(()=>{
+        document.querySelectorAll('.score-fill').forEach(el=>{
+          el.style.width = el.dataset.pct + '%';
+        });
+      }, 200);
+    }, 500);
+  });
+}
+
+function restart(){
+  ans=[]; cur2=0;
+  transition(document.getElementById('screen-results'), 'screen-hero');
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────
+renderLangBtns();
+const hero = document.getElementById('screen-hero');
+hero.style.display='flex';
+setTimeout(()=>hero.classList.add('visible'), 50);
+</script>
+</body>
+</html>
